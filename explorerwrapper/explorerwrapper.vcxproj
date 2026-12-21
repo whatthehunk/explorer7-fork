@@ -292,6 +292,7 @@
     <ClCompile Include="TrayNotify.cpp" />
     <ClCompile Include="UserTile.cpp" />
     <ClCompile Include="UserTileFlyout.cpp" />
+    <ClCompile Include="ModUserTileFlyout.cpp" />
     <ClCompile Include="WinXMenu.cpp" />
     <ClCompile Include="FlyoutFix.cpp" />
     <ClCompile Include="UserAssist.cpp" />

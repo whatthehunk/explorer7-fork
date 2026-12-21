@@ -40,8 +40,12 @@ static_assert(sizeof(TOOLINFOW) == 0x48, "TOOLINFOW must be 0x48 for the 7850 la
 
 static inline BYTE* UT_Field(void* obj, int off) { return (BYTE*)obj + off; }
 
-// Explorer\Advanced, CompactUserTile, 0 or absent is the full size flyout
+// Always true, the wrapper's own flyout only comes in the compact size
 bool IsCompactUserTile();
+
+// Explorer Advanced key 7850UserTileFlyout, 1 opens the flyout from the Windhawk mod,
+// 0 or absent the compact one
+bool UserTile_UseModFlyout();
 
 // The tile object, so the flyout side can reach the tooltip members
 extern void* g_pUserTileObj;
@@ -54,6 +58,16 @@ void UnhookUserTile(void);
 
 // Owned by UserTileFlyout.cpp, driven from the tile subclass
 void UserTile_ShowFlyout(HWND tileHwnd);
+
+// ModUserTileFlyout.cpp, the flyout from the Windhawk mod
+void ModFlyout_Show(HWND tileHwnd);
+bool ModFlyout_IsShown(void);
+void ModFlyout_Hide(void);
+void ModFlyout_Destroy(void);
+
+// Owned by UserTileFlyout.cpp, the mod flyout draws the same account picture and name
+HBITMAP UserTile_GetPictureBitmap(void);
+void UserTile_GetDisplayName(WCHAR* out, int cch);
 void UserTile_ShowContextMenu(HWND tileHwnd);
 void UserTile_DestroyFlyout(void);
 bool UserTile_FlyoutIsShown(void);

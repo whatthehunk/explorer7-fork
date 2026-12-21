@@ -3053,7 +3053,7 @@ static void RecomputeLayout() {
 // Read the compactMode Windhawk setting and apply it to the layout vars.
 // Called at Wh_ModInit and on Wh_ModSettingsChanged.
 static void RefreshSettings() {
-    g_compactMode = (IsCompactUserTile());
+    g_compactMode = true;       // the larger layout is the mod flyout now
     RecomputeLayout();
     dbgprintf(L"Settings refreshed: compactMode=%d", g_compactMode ? 1 : 0);
 }
@@ -3065,7 +3065,14 @@ static void RefreshSettings() {
 
 void UserTile_ShowFlyout(HWND tileHwnd)
 {
-	// Re-read CompactUserTile on every open so a registry change lands
+	// 7850UserTileFlyout = 1 opens the flyout from the Windhawk mod instead
+	if (UserTile_UseModFlyout())
+	{
+		ModFlyout_Show(tileHwnd);
+		return;
+	}
+
+	// Re-read 7850UserTileFlyout on every open so a registry change lands
 	// without restarting the shell. A change of mode needs the window
 	// rebuilt, and ShowFlyoutForTile does that on the tray thread where
 	// DestroyWindow actually works
@@ -3073,6 +3080,16 @@ void UserTile_ShowFlyout(HWND tileHwnd)
 	RefreshSettings();
 	if (g_compactMode != wasCompact)
 		g_flyoutNeedsRebuild = true;
+
+	// The same two public calls a theme switcher answers per mode, so the log shows which
+	// look the flyout opens into: 1 Aero, 2 Basic, 3 Classic
+	{
+		BOOL composition = TRUE;
+		bool themed = IsThemeActive() != FALSE;
+		bool basic = themed && SUCCEEDED(DwmIsCompositionEnabled(&composition)) && !composition;
+		dbgprintf(L"flyout theme mode %d (themed %d, composition %d)",
+			!themed ? 3 : (basic ? 2 : 1), (int)themed, (int)composition);
+	}
 
 	ShowFlyoutForTile(tileHwnd);
 }
@@ -3085,7 +3102,7 @@ void UserTile_ShowContextMenu(HWND tileHwnd)
 
 bool UserTile_FlyoutIsShown(void)
 {
-	return g_flyoutShown;
+	return g_flyoutShown || ModFlyout_IsShown();
 }
 
 void UserTile_SetFlyoutWasVisible(bool wasVisible)
@@ -3108,6 +3125,8 @@ void UserTile_InvalidatePictureCache(void)
 
 void UserTile_DestroyFlyout(void)
 {
+	ModFlyout_Destroy();
+
 	if (g_flyoutHwnd && IsWindow(g_flyoutHwnd))
 		DestroyWindow(g_flyoutHwnd);
 	g_flyoutHwnd = nullptr;
@@ -3138,4 +3157,18 @@ void UserTile_DestroyFlyout(void)
 	g_aeroFrameTried = false;
 	if (g_aeroFrameSmallBmp) { DeleteObject(g_aeroFrameSmallBmp); g_aeroFrameSmallBmp = nullptr; }
 	g_aeroFrameSmallTried = false;
+}
+
+// Handed to ModUserTileFlyout.cpp. The picture is the cached DIB above, owned here,
+// so the caller must not delete it
+HBITMAP UserTile_GetPictureBitmap(void)
+{
+	RefreshUserPicture();
+	return g_userPictureBmp;
+}
+
+void UserTile_GetDisplayName(WCHAR* out, int cch)
+{
+	RefreshUserName();
+	StrCpyNW(out, g_userName, cch);
 }

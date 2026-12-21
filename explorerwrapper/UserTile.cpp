@@ -15,13 +15,19 @@
 // Shared with the flyout, set the first time a hook sees the tile object
 void* g_pUserTileObj = nullptr;
 
-// Explorer\Advanced, CompactUserTile. Read on every open so a change lands
-// without restarting the shell
+// The wrapper's own flyout only comes in the compact size now
 bool IsCompactUserTile()
 {
-	DWORD dwCompact = 0;
-	g_registry.QueryValue(L"CompactUserTile", (LPBYTE)&dwCompact, sizeof(DWORD));
-	return dwCompact == 1;
+	return true;
+}
+
+// Explorer Advanced key 7850UserTileFlyout. Absent or 0 opens the compact flyout, 1 opens the
+// flyout from the Windhawk mod. Read on every click so a change lands without restarting the shell
+bool UserTile_UseModFlyout()
+{
+	DWORD dwModFlyout = 0;
+	g_registry.QueryValue(L"7850UserTileFlyout", (LPBYTE)&dwModFlyout, sizeof(DWORD));
+	return dwModFlyout == 1;
 }
 
 //---Cached picture state-----------------------------------
