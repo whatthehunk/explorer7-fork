@@ -173,17 +173,31 @@ static void MfRebuildPicture()
 	if (srcDc && dstDc && dib)
 	{
 		HGDIOBJ oldSrc = SelectObject(srcDc, src);
-		HGDIOBJ oldDst = SelectObject(dstDc, dib);
-		SetStretchBltMode(dstDc, HALFTONE);
-		SetBrushOrgEx(dstDc, 0, 0, nullptr);
-		int side = MfMin((int)bm.bmWidth, (int)bm.bmHeight);
-		StretchBlt(dstDc, 0, 0, pw, ph, srcDc,
-			(bm.bmWidth - side) / 2, (bm.bmHeight - side) / 2, side, side, SRCCOPY);
-		SelectObject(dstDc, oldDst);
-		SelectObject(srcDc, oldSrc);
-		g_mfPic = dib;
-		g_mfPicAlpha = bm.bmBitsPixel == 32;
-		dib = nullptr;
+		dbgprintf(L"mod flyout: picture %ldx%ld, %d bpp, selected into a DC: %d",
+			bm.bmWidth, bm.bmHeight, (int)bm.bmBitsPixel, oldSrc ? 1 : 0);
+		if (oldSrc)
+		{
+			HGDIOBJ oldDst = SelectObject(dstDc, dib);
+			SetStretchBltMode(dstDc, HALFTONE);
+			SetBrushOrgEx(dstDc, 0, 0, nullptr);
+			int side = MfMin((int)bm.bmWidth, (int)bm.bmHeight);
+			StretchBlt(dstDc, 0, 0, pw, ph, srcDc,
+				(bm.bmWidth - side) / 2, (bm.bmHeight - side) / 2, side, side, SRCCOPY);
+			SelectObject(dstDc, oldDst);
+			SelectObject(srcDc, oldSrc);
+			GdiFlush();
+
+			// GDI leaves the alpha byte at zero when it draws into a 32 bit surface, which
+			// made the whole picture transparent. It is a square, opaque account picture, so
+			// set every pixel solid and paint it with a plain copy
+			DWORD* px = (DWORD*)bits;
+			for (int i = 0; i < pw * ph; i++)
+				px[i] |= 0xFF000000;
+
+			g_mfPic = dib;
+			g_mfPicAlpha = false;
+			dib = nullptr;
+		}
 	}
 	if (dib)
 		DeleteObject(dib);
