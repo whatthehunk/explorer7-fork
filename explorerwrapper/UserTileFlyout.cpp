@@ -3159,12 +3159,30 @@ void UserTile_DestroyFlyout(void)
 	g_aeroFrameSmallTried = false;
 }
 
-// Handed to ModUserTileFlyout.cpp. The picture is the cached DIB above, owned here,
-// so the caller must not delete it
-HBITMAP UserTile_GetPictureBitmap(void)
+// Handed to ModUserTileFlyout.cpp. The compact flyout decodes the picture at its own small
+// size, which looked blocky stretched into the larger box, so this decodes it again at exactly
+// side by side and gives the bitmap away. The caller owns it. The compact flyout drops its
+// cached copy and decodes again the next time it opens
+HBITMAP UserTile_TakePictureBitmap(int side)
 {
+	int oldW = USERPIC_W, oldH = USERPIC_H;
+
+	if (g_userPictureBmp) { DeleteObject(g_userPictureBmp); g_userPictureBmp = nullptr; }
+	g_userPictureCacheValid = false;
+	g_userPictureSrcPath[0] = L'\0';
+	g_userPictureSrcMtime = {};
+
+	USERPIC_W = USERPIC_H = side;
 	RefreshUserPicture();
-	return g_userPictureBmp;
+	HBITMAP bmp = g_userPictureBmp;
+
+	g_userPictureBmp = nullptr;
+	g_userPictureCacheValid = false;
+	g_userPictureSrcPath[0] = L'\0';
+	g_userPictureSrcMtime = {};
+	USERPIC_W = oldW;
+	USERPIC_H = oldH;
+	return bmp;
 }
 
 void UserTile_GetDisplayName(WCHAR* out, int cch)

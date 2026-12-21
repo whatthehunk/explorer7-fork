@@ -18,8 +18,9 @@
 bool IsClassicTheme(void);
 bool IsCompositionManuallyDisabled(void);
 
-// Owned by UserTileFlyout.cpp, the cached account picture and the display name
-HBITMAP UserTile_GetPictureBitmap(void);
+// Owned by UserTileFlyout.cpp, the account picture decoded at the size asked for, which
+// the caller frees, and the display name
+HBITMAP UserTile_TakePictureBitmap(int side);
 void UserTile_GetDisplayName(WCHAR* out, int cch);
 
 #define MF_CLASS L"E7UserTileModFlyout"
@@ -134,8 +135,8 @@ static void MfSetDpi(UINT dpi)
 		CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
 }
 
-// Scales the picture the compact flyout already decoded into the box once per open,
-// cropped to a square from the middle, so painting is one blit
+// The account picture decoded at the size of the box, so painting is one blit and nothing
+// is stretched. If the decoder hands back some other size it is scaled here instead
 static void MfRebuildPicture()
 {
 	if (g_mfPic)
@@ -145,17 +146,30 @@ static void MfRebuildPicture()
 	}
 	g_mfPicAlpha = false;
 
-	HBITMAP src = UserTile_GetPictureBitmap();
+	int pw = MfS(g_mfPicture.right - g_mfPicture.left);
+	int ph = MfS(g_mfPicture.bottom - g_mfPicture.top);
+
+	HBITMAP src = UserTile_TakePictureBitmap(pw);
 	if (!src)
 		return;
 
 	BITMAP bm = {};
 	if (!GetObjectW(src, sizeof(bm), &bm) || bm.bmWidth <= 0 || bm.bmHeight <= 0)
+	{
+		DeleteObject(src);
 		return;
+	}
+	dbgprintf(L"mod flyout: picture decoded %ldx%ld for a %dx%d box, %d bpp",
+		bm.bmWidth, bm.bmHeight, pw, ph, (int)bm.bmBitsPixel);
 
-	int pw = MfS(g_mfPicture.right - g_mfPicture.left);
-	int ph = MfS(g_mfPicture.bottom - g_mfPicture.top);
+	if (bm.bmWidth == pw && bm.bmHeight == ph && bm.bmBitsPixel == 32)
+	{
+		g_mfPic = src;              // premultiplied, the same bitmap the compact flyout paints
+		g_mfPicAlpha = true;
+		return;
+	}
 
+	// Not the size asked for, crop to a square from the middle and scale
 	HDC screen = GetDC(nullptr);
 	HDC srcDc = CreateCompatibleDC(screen);
 	HDC dstDc = CreateCompatibleDC(screen);
@@ -173,8 +187,6 @@ static void MfRebuildPicture()
 	if (srcDc && dstDc && dib)
 	{
 		HGDIOBJ oldSrc = SelectObject(srcDc, src);
-		dbgprintf(L"mod flyout: picture %ldx%ld, %d bpp, selected into a DC: %d",
-			bm.bmWidth, bm.bmHeight, (int)bm.bmBitsPixel, oldSrc ? 1 : 0);
 		if (oldSrc)
 		{
 			HGDIOBJ oldDst = SelectObject(dstDc, dib);
@@ -187,15 +199,13 @@ static void MfRebuildPicture()
 			SelectObject(srcDc, oldSrc);
 			GdiFlush();
 
-			// GDI leaves the alpha byte at zero when it draws into a 32 bit surface, which
-			// made the whole picture transparent. It is a square, opaque account picture, so
-			// set every pixel solid and paint it with a plain copy
+			// GDI leaves the alpha byte at zero when it draws into a 32 bit surface, so make
+			// the square solid and paint it with a plain copy
 			DWORD* px = (DWORD*)bits;
 			for (int i = 0; i < pw * ph; i++)
 				px[i] |= 0xFF000000;
 
 			g_mfPic = dib;
-			g_mfPicAlpha = false;
 			dib = nullptr;
 		}
 	}
@@ -204,6 +214,7 @@ static void MfRebuildPicture()
 	if (srcDc) DeleteDC(srcDc);
 	if (dstDc) DeleteDC(dstDc);
 	ReleaseDC(nullptr, screen);
+	DeleteObject(src);
 }
 
 //---Actions--------------------------------------------------

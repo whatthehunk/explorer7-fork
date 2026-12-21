@@ -65,8 +65,9 @@ bool ModFlyout_IsShown(void);
 void ModFlyout_Hide(void);
 void ModFlyout_Destroy(void);
 
-// Owned by UserTileFlyout.cpp, the mod flyout draws the same account picture and name
-HBITMAP UserTile_GetPictureBitmap(void);
+// Owned by UserTileFlyout.cpp, the mod flyout draws the same account picture and name.
+// The picture comes decoded at exactly side by side and belongs to the caller
+HBITMAP UserTile_TakePictureBitmap(int side);
 void UserTile_GetDisplayName(WCHAR* out, int cch);
 void UserTile_ShowContextMenu(HWND tileHwnd);
 void UserTile_DestroyFlyout(void);
